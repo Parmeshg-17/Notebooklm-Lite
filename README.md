@@ -2,20 +2,19 @@
 
 # 🧠 NotebookLM Lite
 
-### **Enterprise-Grade, Document-Grounded AI Research & Knowledge Intelligence Platform**
+### **Source-Grounded AI Research & Knowledge Intelligence Platform**
 
 [![FastAPI](https://img.shields.io/badge/Backend-FastAPI%200.115-009688?style=flat-square&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com)
 [![React 19](https://img.shields.io/badge/Frontend-React%2019%20%2B%20TypeScript-61DAFB?style=flat-square&logo=react&logoColor=black)](https://react.dev)
 [![Google Gemini](https://img.shields.io/badge/LLM-Google%20Gemini%20Flash-4285F4?style=flat-square&logo=google&logoColor=white)](https://ai.google.dev)
-[![Qdrant](https://img.shields.io/badge/Vector%20DB-Qdrant%20Vector%20Engine-DC382D?style=flat-square&logo=qdrant&logoColor=white)](https://qdrant.tech)
+[![Qdrant](https://img.shields.io/badge/Vector%20DB-Qdrant%20Cloud-DC382D?style=flat-square&logo=qdrant&logoColor=white)](https://qdrant.tech)
 [![LangGraph](https://img.shields.io/badge/Agent-LangGraph%20Stateful%20Workflow-FF6F00?style=flat-square)](https://langchain-ai.github.io/langgraph)
 [![Model Context Protocol](https://img.shields.io/badge/Tools-MCP%202.x%20Standard-4A154B?style=flat-square)](https://modelcontextprotocol.io)
-[![Terraform](https://img.shields.io/badge/IaC-Terraform%201.10-844FBA?style=flat-square&logo=terraform&logoColor=white)](https://www.terraform.io)
 [![AWS Production](https://img.shields.io/badge/Cloud-AWS%20ECS%20Fargate%20%2B%20CloudFront-232F3E?style=flat-square&logo=amazon-aws&logoColor=white)](https://aws.amazon.com)
 [![CI/CD](https://img.shields.io/badge/CI%2FCD-GitHub%20Actions-2088FF?style=flat-square&logo=github-actions&logoColor=white)](https://github.com/Parmeshg-17/Notebooklm-Lite/actions)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg?style=flat-square)](LICENSE)
 
-[**Live Production Application**](https://dizur7rpcdjgr.cloudfront.net) • [**Interactive API Docs (Swagger)**](https://dizur7rpcdjgr.cloudfront.net/docs) • [**Architecture Diagram**](#-system-architecture) • [**Quick Start**](#-quick-start) • [**Evaluation Benchmarks**](#-evaluation-benchmarks)
+[**Live Application**](https://d3ok638eh4qoep.cloudfront.net) • [**API Docs (Swagger)**](https://d3ok638eh4qoep.cloudfront.net/docs) • [**Architecture**](#-system-architecture) • [**Guardrails**](#-guardrails--hallucination-prevention) • [**Quick Start**](#-quick-start-guide) • [**Evaluations**](#-evaluations--automated-testing)
 
 </div>
 
@@ -23,9 +22,16 @@
 
 ## 📖 Executive Summary
 
-**NotebookLM Lite** is an enterprise-grade AI research assistant engineered for verifiable, document-grounded question answering, comparative synthesis, and literature analysis. Inspired by Google's NotebookLM, it replaces traditional "black box" RAG with an autonomous **LangGraph stateful agent** operating over standardized **Model Context Protocol (MCP 2.x)** tools and a strict **"NO SOURCE, NO SENTENCE"** citation verification algorithm.
+**NotebookLM Lite** is a production-deployed, source-grounded AI research assistant. Users create isolated research notebooks, upload PDFs, and ask questions across single or multiple documents. Unlike generic "black-box" RAG demos, NotebookLM Lite uses an explicit **LangGraph stateful agent workflow** backed by **7 Model Context Protocol (MCP 2.x) tools** and enforces a strict **"NO SOURCE, NO SENTENCE"** verification policy:
 
-Every statement produced by the engine is mapped to exact document page boundaries, similarity metrics, and textual evidence. The application is packaged with production **Terraform Infrastructure as Code (IaC)** deployed to **Amazon Web Services (AWS ap-southeast-2)** with automated zero-downtime **GitHub Actions CI/CD pipelines**.
+> **Core Principle: NO SOURCE, NO SENTENCE.**  
+> Every factual statement must be backed by a verified document name and page number. If the uploaded sources do not contain sufficient evidence, the system refuses to fabricate an answer and responds:  
+> *"I couldn't find sufficient information in your uploaded sources."*
+
+**Live Production Deployment (AWS `ap-southeast-2` — Sydney):**
+- **Frontend SPA:** [https://d3ok638eh4qoep.cloudfront.net](https://d3ok638eh4qoep.cloudfront.net)
+- **Health Endpoint:** `GET /api/v1/health` → `200 OK` (`database: ok`, `qdrant: ok`, `llm: ok`, API `v1.5.0`)
+- **Deployment Guide:** Deployed manually via the AWS Management Console ([step-by-step guide](documentation/AWS_MANUAL_DEPLOYMENT_GUIDE.md)) with automated CI/CD via GitHub Actions.
 
 ---
 
@@ -34,50 +40,50 @@ Every statement produced by the engine is mapped to exact document page boundari
 ```mermaid
 flowchart TD
     subgraph Client ["Client Layer (Desktop & Mobile Responsive)"]
-        SPA["Vite + React 19 SPA\n(Tailwind CSS v4 & Zustand Stores)"]
-        MobileDrawer["Slide-Over Mobile Navigation & Tab Switcher"]
+        SPA["Vite + React 19 SPA\n(Tailwind CSS v4, TanStack Query, Zustand)"]
+        MobileUI["Slide-Over Mobile Drawer & Tab Switcher"]
         DocViewer["Interactive PDF Document Viewer\n(Page Navigation, Highlighting, Zoom)"]
-        SPA --- MobileDrawer
+        SPA --- MobileUI
         SPA --- DocViewer
     end
 
-    subgraph CDN ["Edge & CDN Layer (AWS CloudFront Global Network)"]
-        CF["CloudFront CDN Distribution\n(HTTPS, Compression, Edge Cache)"]
+    subgraph CDN ["Edge & CDN Layer (AWS CloudFront)"]
+        CF["CloudFront CDN (d3ok638eh4qoep.cloudfront.net)\n(HTTPS Redirect, Compression, SPA 403/404 Fallback)"]
         OAC["Origin Access Control (OAC)"]
-        S3Front[("Amazon S3 Static Bucket\n(Immutable Cached Assets)")]
-        CF -->|Static Assets| OAC --> S3Front
+        S3Front[("Amazon S3 Static Bucket\n(Private React Build Assets)")]
+        CF -->|/* Static Assets| OAC --> S3Front
     end
 
     subgraph Gateway ["Gateway & Load Balancer Layer"]
-        ALB["Application Load Balancer (ALB)\n(Path Routing: /api/* to ECS)"]
+        ALB["Application Load Balancer (ALB)\n(HTTP Port 80, Health Check: /api/v1/health)"]
         CF -->|/api/* Traffic| ALB
     end
 
     subgraph Compute ["Containerized Backend (AWS ECS Fargate)"]
-        FastAPI["FastAPI 0.115 Async Engine\n(Python 3.12, Uvicorn, Middlewares)"]
+        FastAPI["FastAPI 0.115 Async Engine\n(Python 3.12, Uvicorn, Non-Root UID 10001)"]
         ALB --> FastAPI
 
         subgraph AgentEngine ["LangGraph Stateful Agent Workflow"]
-            Router["1. Query Intent Classifier\n(6 Deterministic & LLM Intents)"]
+            Router["1. Query Intent Classifier\n(6 Intents)"]
             Planner["2. Query Planner & Tool Selector"]
             MCPExec["3. MCP 2.x Tool Executor"]
             Aggregator["4. Evidence Aggregator & Deduplicator"]
-            Generator["5. Gemini Flash Synthesis\n(Document Grounding Prompt)"]
+            Generator["5. Gemini Flash Synthesis\n(Strict Grounding Prompt)"]
             Verifier["6. Citation Verifier\n(NO SOURCE, NO SENTENCE)"]
             Refusal["7. Refusal & Fallback Handler"]
 
             Router --> Planner --> MCPExec --> Aggregator
-            Aggregator -->|Evidence Sufficient| Generator --> Verifier
-            Aggregator -->|Insufficient Evidence| Refusal
+            Aggregator -->|Sufficient Evidence| Generator --> Verifier
+            Aggregator -->|Insufficient / Off-Topic| Refusal
             Verifier -->|Verified Grounding| Output["Final Verified RAG Response"]
-            Verifier -->|Unverified Assertions Stripped| Output
-            Verifier -->|Total Failure & Retries Left| Planner
+            Verifier -->|Unverified Claims Stripped| Output
+            Verifier -->|Failed & Retries Left| Planner
         end
 
         FastAPI --> AgentEngine
     end
 
-    subgraph MCPTools ["Model Context Protocol (MCP 2.x) Standard Tools"]
+    subgraph MCPTools ["Embedded MCP 2.x Server (7 Standard Tools)"]
         T1["search_documents"]
         T2["get_document"]
         T3["get_page_content"]
@@ -89,10 +95,10 @@ flowchart TD
     end
 
     subgraph DataStorage ["Data, Vector & Storage Layer"]
-        RDS[("Amazon RDS PostgreSQL 16.9\n(Multi-Tenant Users, Notebooks, Sessions)")]
-        Qdrant[("Qdrant Vector Engine\n(768-dim Gemini Embeddings, HNSW)")]
-        S3Docs[("Amazon S3 Encrypted Storage\n(AES-256 PDF Document Vault)")]
-        GeminiAPI["Google Gemini 2.5 Flash &\nEmbedding API (gemini-embedding-001)"]
+        RDS[("Amazon RDS PostgreSQL 16\n(Private Subnets, Multi-Tenant State)")]
+        Qdrant[("Qdrant Cloud Vector Engine\n(768-dim Gemini Embeddings, HNSW)")]
+        S3Docs[("Amazon S3 Documents Bucket\n(Private, AES-256 + Versioning)")]
+        GeminiAPI["Google Gemini Flash & Embedding API\n(gemini-embedding-001)"]
 
         MCPTools --> Qdrant
         MCPTools --> RDS
@@ -101,341 +107,221 @@ flowchart TD
     end
 ```
 
+### Core Data Flows
+
+1. **Document Ingestion Flow (`POST /api/v1/documents/upload`):**
+   - Validates PDF magic bytes (`%PDF-`), sanitizes filenames against path traversal, and enforces page/size limits.
+   - Extracts text **page by page** via PyMuPDF (`fitz`), preserving exact page boundaries for downstream citations.
+   - Splits text into semantic chunks, generates 768-dim embeddings via `gemini-embedding-001`, and indexes vectors in Qdrant scoped by `user_id`, `notebook_id`, `document_id`, and `page`.
+   - Stores the original PDF in the private S3 documents bucket (or local `uploads/` in dev).
+
+2. **Grounded Question-Answering Flow (`POST /api/v1/notebooks/{id}/chat`):**
+   - Embeds the user query and retrieves top-k chunks from Qdrant strictly filtered by `owner_id` and `notebook_id`.
+   - Routes the query through the **LangGraph workflow** across 6 intents (`SIMPLE_QUESTION`, `MULTI_DOCUMENT_QUESTION`, `COMPARISON_QUESTION`, `DOCUMENT_SUMMARY`, `PAGE_SPECIFIC_QUESTION`, `INSUFFICIENT_EVIDENCE`).
+   - Invokes embedded **MCP 2.x tools**, synthesizes a response strictly from retrieved excerpts, verifies sentence-level citation support, or returns the fixed refusal message when evidence is absent.
+
 ---
 
-## ✨ Key Features & Capabilities
+## ✨ Key Features
 
-### 1. 🔍 Strict Grounding & Citation Verification
-* **"NO SOURCE, NO SENTENCE" Policy:** Any sentence generated by the model lacking a verifiable primary source citation is automatically pruned or routed to the refusal handler.
-* **Exact Page Boundary Tracking:** Citations pin down the exact source document ID, filename, page number, and similarity score.
-* **Citation Inspector UI:** Interactive side panel allows users to click citations in real time to inspect excerpt highlights and jump directly to relevant pages in the built-in PDF viewer.
+- **Strict Source-Grounded Q&A:** Every answer includes clickable citations (`[Document Name, p. X]`) with relevance scores and excerpt previews.
+- **Interactive 3-Column Research Workspace:**
+  - **Sources Panel:** Manage uploaded PDFs, toggle active grounding sources, and track active token counts.
+  - **Conversational Chat:** Streaming responses, formatted Markdown, LaTeX/KaTeX math rendering, and user feedback controls.
+  - **Citation Inspector:** Inspect focused passages, compare sources, and jump directly to the exact page in the embedded PDF viewer.
+- **Mobile-First Responsive Layout:** Slide-over navigation drawer with backdrop dismissal and a segmented mobile tab switcher (`Sources` | `Chat` | `Citations`) for full-width usability on phones.
+- **Export Capabilities:** One-click export of research sessions to **Markdown (`.md`)**, **BibTeX (`.bib`)**, or formatted **PDF**.
+- **Thread-Isolated Chat History:** Persistent multi-turn conversations per notebook using LangGraph checkpointing (`langgraph-checkpoint-postgres` in production / SQLite in local dev).
 
-### 2. 🤖 LangGraph Stateful Agent & MCP 2.x Tools
-* **Autonomous Intent Routing:** Dynamic query classification across 6 specialized question intents:
-  1. `SIMPLE_QUESTION`: Direct factual lookups across active documents.
-  2. `MULTI_DOCUMENT_QUESTION`: Complex queries requiring multi-source synthesis.
-  3. `COMPARISON_QUESTION`: Structured comparative matrix generation between papers or reports.
-  4. `DOCUMENT_SUMMARY`: Comprehensive executive summary generation.
-  5. `PAGE_SPECIFIC_QUESTION`: Targeted deep-dive into specific document pages.
-  6. `INSUFFICIENT_EVIDENCE`: Graceful refusal when documents lack sufficient information.
-* **Standardized MCP 2.x Integration:** 7 discrete tools compliant with the open Model Context Protocol standard.
-* **MemorySaver Checkpointing:** Full conversation state and tool traces persisted across turns.
+---
 
-### 3. 🎨 High-Fidelity Enterprise User Experience
-* **3-Column Research Workspace:**
-  * **Left Column:** Source panel with token budget counter, active source toggle checkboxes, and multi-file drag-and-drop uploader.
-  * **Center Column:** Real-time conversational interface with streaming responses, formatted Markdown, LaTeX KaTeX formulas, and feedback controls.
-  * **Right Column:** Citation Inspector with grounded relevance cards and intelligent follow-up suggestions.
-* **Mobile-Responsive First-Class Layout:**
-  * Slide-over navigation drawer with backdrop tap-to-dismiss on iOS/Android.
-  * Top navigation bar with hamburger menu toggle.
-  * Segmented mobile tab bar (`[Sources] | [Chat] | [Citations]`) enabling 100% full-width readability on small devices.
-* **Export Hub:** One-click export to formatted **Markdown (.md)**, **BibTeX (.bib)** for academic publishing, or styled **PDF**.
+## 🛡️ Guardrails & Hallucination Prevention
 
-### 4. 🛡️ Enterprise Security & Multi-Tenancy
-* **Multi-Tenant Isolation:** Strict `owner_id` boundary enforcement across relational tables and Qdrant vector filters.
-* **Sanitized Upload Pipeline:** Directory traversal protection (`../`), MIME-type validation, and user UUID isolation.
-* **Bcrypt Password Security:** 12-round salted hashing; stateless JWT Bearer token authentication.
-* **Infrastructure Security:** Private VPC subnets for RDS PostgreSQL, AWS Secrets Manager for encrypted credentials, and CloudFront Origin Access Control (OAC).
+Defense-in-depth guardrails operate across four layers:
+
+1. **Retrieval Guardrail:** Generation is strictly conditioned on retrieved Qdrant chunks. Zero retrieved chunks immediately trigger refusal without calling the generator.
+2. **Generation Guardrail:** System prompts isolate `<DOCUMENT_EXCERPT>` blocks as untrusted static data (defending against prompt injection) and forbid extrapolating outside provided text.
+3. **Citation Guardrail:** Post-generation verification validates that every factual sentence maps to a verified chunk and page boundary ("NO SOURCE, NO SENTENCE"). Unverified sentences are stripped.
+4. **Platform & Security Guardrails:**
+   - **Multi-Tenant Isolation:** Every relational query and Qdrant vector filter enforces matching `owner_id`.
+   - **Network Isolation:** RDS PostgreSQL runs in private subnets (`Publicly accessible: No`); security-group chain allows `Internet → ALB (80/443) → ECS Task (8000) → RDS (5432)`.
+   - **Private Storage & OAC:** Both S3 buckets have *Block Public Access* enabled; CloudFront accesses the frontend bucket strictly via Origin Access Control (OAC).
+   - **Secrets & Least-Privilege IAM:** Secrets (`DATABASE_URL`, `GOOGLE_API_KEY`, `QDRANT_API_KEY`) live in AWS Secrets Manager and are injected at container startup. Separate IAM *Execution Role* and *Task Role* enforce least privilege.
+   - **Application Hardening:** Non-root Docker user (`appuser`, UID 10001), Bcrypt password hashing, sliding-window rate limiting (`RATE_LIMIT_ENABLED=true`), strict security headers (`HSTS`, `CSP`, `X-Frame-Options: DENY`), and `ALLOW_DEMO_FALLBACK=false` in production.
 
 ---
 
 ## 🧰 Technology Stack
 
-| Domain | Technology | Description |
-| :--- | :--- | :--- |
-| **Frontend Framework** | **React 19 & TypeScript** | Component-driven SPA with strict typing |
-| **Styling & Design** | **Tailwind CSS v4 & Lucide** | Modern design token system, dark/light themes |
-| **State Management** | **Zustand** | Lightweight, reactive stores for auth, documents, and UI |
-| **Backend Framework** | **FastAPI (Python 3.12)** | Asynchronous REST API with automatic OpenAPI generation |
-| **ORM & Database** | **SQLAlchemy 2.0 & PostgreSQL 16** | Async connection pooling with Alembic migrations |
-| **Vector Engine** | **Qdrant Vector DB** | 768-dimensional vector index with cosine similarity filters |
-| **Embeddings & LLM** | **Google Gemini Flash 2.5** | High-speed inference and `gemini-embedding-001` embeddings |
-| **Agent Framework** | **LangGraph & MCP 2.x** | Stateful multi-turn reasoning graph with tool execution |
-| **PDF Ingestion** | **PyMuPDF (fitz)** | High-accuracy text extraction with page numbering metadata |
-| **Infrastructure as Code** | **Terraform 1.10** | Declarative AWS cloud resource management |
-| **Cloud Hosting** | **AWS ECS Fargate & CloudFront** | Serverless container orchestration and global edge CDN |
-| **CI/CD Automation** | **GitHub Actions** | Automated linting, testing, Docker builds, and deployments |
+| Layer | Technologies |
+| :--- | :--- |
+| **Frontend** | React 19, TypeScript, Vite, Tailwind CSS v4, Zustand, TanStack Query, React Router, Lucide Icons |
+| **Backend** | Python 3.12, FastAPI 0.115, Uvicorn, SQLAlchemy 2.0 (async), Alembic, PyMuPDF (`fitz`) |
+| **AI & Agent Layer** | LangGraph, LangChain, Model Context Protocol (MCP 2.x), Google Gemini Flash, `gemini-embedding-001` |
+| **Databases & Storage** | Amazon RDS PostgreSQL 16 (prod) / SQLite (local), Qdrant Cloud (768-dim vectors), Amazon S3 |
+| **Cloud & DevOps** | AWS ECS Fargate, Amazon ECR, ALB, CloudFront (OAC), Secrets Manager, CloudWatch, GitHub Actions |
 
 ---
 
 ## 📁 Repository Structure
 
-```
+```text
 NOTEBOOKLM-LITE/
-├── .github/
-│   └── workflows/
-│       ├── deploy-backend.yml      # CI/CD: Docker ECR build & ECS Fargate deployment
-│       └── deploy-frontend.yml     # CI/CD: React build, S3 sync & CloudFront invalidation
+├── .github/workflows/
+│   ├── deploy-backend.yml          # CI/CD: Docker build → ECR push → ECS rolling deploy → health probe
+│   └── deploy-frontend.yml         # CI/CD: Vite build → S3 sync → CloudFront invalidation
 ├── backend/
 │   ├── app/
-│   │   ├── agent/                  # LangGraph agent workflow & state machine
-│   │   │   ├── graph.py            # Graph definition, nodes, and conditional edges
-│   │   │   ├── router.py           # 6-intent query classification engine
-│   │   │   ├── verifier.py         # Citation verification & sentence-stripping algorithm
-│   │   │   └── state.py            # Agent state schemas and TypedDict models
-│   │   ├── api/v1/                 # FastAPI REST route controllers
-│   │   │   ├── auth.py             # Login, registration, JWT issuance
-│   │   │   ├── notebooks.py        # Workspace CRUD & access controls
-│   │   │   ├── documents.py        # File upload, parsing & download endpoints
-│   │   │   ├── chat.py             # RAG conversational endpoint with agent dispatch
-│   │   │   ├── search.py           # Global cross-document search
-│   │   │   └── health.py           # Deep liveness & readiness probes
-│   │   ├── core/                   # Security, settings, and logging configuration
-│   │   ├── db/                     # SQLAlchemy async engine, models, and session maker
-│   │   ├── ingestion/              # PDF extraction, semantic chunking & token counting
-│   │   ├── mcp/                    # Model Context Protocol (MCP 2.x) tools server
-│   │   └── services/               # Vector service, document store & chat service
-│   ├── migrations/                 # Alembic database schema migration scripts
-│   ├── tests/                      # Automated Pytest suite (67 unit & integration tests)
-│   ├── Dockerfile                  # Production container definition for FastAPI
-│   └── evaluate_phase4.py          # Automated RAG evaluation benchmark harness
-├── infrastructure/
-│   └── terraform/                  # Production AWS Infrastructure as Code (IaC)
-│       ├── networking.tf           # VPC, Public/Private Subnets, NAT Gateways
-│       ├── ecs.tf                  # ECS Cluster, Task Definition & Fargate Service
-│       ├── rds.tf                  # Amazon RDS PostgreSQL 16.9 Database
-│       ├── s3.tf                   # S3 Buckets for Frontend SPA & Document Vault
-│       ├── cloudfront.tf           # Global CDN Distribution with OAC policies
-│       ├── security_groups.tf      # Granular ingress/egress network firewall rules
-│       ├── iam.tf                  # Least-privilege IAM Roles & Policies
-│       └── outputs.tf              # Cloud resource endpoints & identifiers
-├── notebooklm-lite/                # Frontend SPA (React 19 + TypeScript + Vite)
+│   │   ├── agent/                  # LangGraph graph, 6-intent router, citation verifier, state schemas
+│   │   ├── api/v1/                 # FastAPI routes (auth, notebooks, documents, chat, search, health)
+│   │   ├── core/                   # Settings, security, JWT, structured logging
+│   │   ├── db/                     # SQLAlchemy async models, pooling, session management
+│   │   ├── ingestion/              # PDF page-by-page extraction & semantic chunking
+│   │   ├── mcp/                    # Embedded MCP 2.x server (7 tools)
+│   │   ├── middleware/             # Request ID, security headers, sliding-window rate limiter
+│   │   └── services/               # Vector store, S3/local storage, chat & document services
+│   ├── migrations/                 # Alembic database migrations
+│   ├── tests/                      # Automated Pytest suite (128 passing tests)
+│   ├── Dockerfile                  # Hardened non-root production container
+│   └── evaluate_phase4.py          # Phase 4 evaluation benchmark script
+├── notebooklm-lite/                # React 19 + TypeScript + Vite SPA
 │   ├── src/
-│   │   ├── components/
-│   │   │   ├── layout/             # AppLayout, TopBar, and responsive Sidebar
-│   │   │   ├── chat/               # ChatMessage, ChatInput, CitationCard
-│   │   │   ├── documents/          # DocumentRow, UploadModal, PDFViewer
-│   │   │   └── notebook/           # NotebookCard, CreateNotebookModal
-│   │   ├── pages/                  # Dashboard, Workspace, Notebooks, Analytics
-│   │   ├── services/               # Axios API client and data service layers
-│   │   └── store/                  # Zustand global state slices
-│   ├── Dockerfile                  # Multi-stage production Nginx container
-│   └── vite.config.ts              # Vite bundling & build configuration
-├── docker-compose.yml              # Local production-mirror stack orchestration
-└── README.md                       # Master project documentation
+│   │   ├── components/             # Layout (AppLayout, Sidebar, TopBar), Chat, Documents, Notebooks
+│   │   ├── pages/                  # Dashboard, Notebooks, Workspace, DocumentViewer, Analytics, Settings
+│   │   ├── services/               # Typed API client & service modules
+│   │   └── store/                  # Zustand state stores
+│   └── vite.config.ts
+├── documentation/
+│   └── AWS_MANUAL_DEPLOYMENT_GUIDE.md  # Complete step-by-step AWS Console setup & teardown guide
+├── evaluation_reports/             # Benchmark output artifacts
+├── notebooklm_lite_rag_evaluation_dataset.json  # ~70-question RAG & refusal evaluation dataset
+├── PHASE_6_IMPLEMENTATION_REPORT.md
+├── docker-compose.yml              # Local full-stack orchestration (FastAPI, React, Postgres, Qdrant)
+└── README.md
 ```
 
 ---
 
 ## 🚀 Quick Start Guide
 
-### Option A: Complete Docker Compose Stack (Recommended)
-
-Run the complete full-stack environment (FastAPI Backend, React Frontend, PostgreSQL 16, and Qdrant Vector Engine) with a single command:
+### Option A: Docker Compose (Recommended)
 
 ```bash
-# 1. Clone repository
+# 1. Clone the repository
 git clone https://github.com/Parmeshg-17/Notebooklm-Lite.git
 cd Notebooklm-Lite
 
 # 2. Configure environment variables
 cp backend/.env.example backend/.env
-# Open backend/.env and insert your Google Gemini API key:
-# GEMINI_API_KEY=your_gemini_api_key_here
+# Add your GEMINI_API_KEY (and optional QDRANT_URL / QDRANT_API_KEY) to backend/.env
 
-# 3. Launch all services
+# 3. Start the full stack (Backend, Frontend, PostgreSQL 16, Qdrant)
 docker compose up --build
 ```
 
-Access the application endpoints:
-* **Frontend Web Application:** [http://localhost:5173](http://localhost:5173) or [http://localhost](http://localhost)
-* **Backend API Documentation (Swagger):** [http://localhost:8000/docs](http://localhost:8000/docs)
-* **API Healthcheck Probe:** [http://localhost:8000/api/v1/health](http://localhost:8000/api/v1/health)
-* **Qdrant Vector Engine Web UI:** [http://localhost:6333/dashboard](http://localhost:6333/dashboard)
-
----
+- **Frontend UI:** [http://localhost:5173](http://localhost:5173) or [http://localhost](http://localhost)
+- **Swagger API Docs:** [http://localhost:8000/docs](http://localhost:8000/docs)
+- **Health Check:** [http://localhost:8000/api/v1/health](http://localhost:8000/api/v1/health)
+- **Qdrant Dashboard:** [http://localhost:6333/dashboard](http://localhost:6333/dashboard)
 
 ### Option B: Local Development Setup
 
-#### 1. Prerequisites
-* **Python 3.12+**
-* **Node.js 20+** & **npm**
-* **Qdrant Vector Database** (Local binary or standalone Docker container: `docker run -p 6333:6333 qdrant/qdrant`)
+**Prerequisites:** Python 3.12+, Node.js 20+, and Qdrant (`docker run -p 6333:6333 qdrant/qdrant`).
 
-#### 2. Backend Setup
-
-```bash
+```powershell
+# 1. Backend
 cd backend
-
-# Create and activate virtual environment
 python -m venv .venv
-
-# On Linux/macOS:
-source .venv/bin/activate
-# On Windows (PowerShell):
-.\.venv\Scripts\Activate.ps1
-
-# Install dependencies
+.\.venv\Scripts\Activate.ps1     # Linux/macOS: source .venv/bin/activate
 pip install -r requirements.txt
-
-# Run database migrations
 alembic upgrade head
-
-# Start FastAPI server with live reload
 uvicorn app.main:app --reload --port 8000
-```
 
-#### 3. Frontend Setup
-
-```bash
+# 2. Frontend (new terminal)
 cd notebooklm-lite
-
-# Install Node modules
 npm install
-
-# Start Vite local development server
 npm run dev
 ```
 
-The application will be available at [http://localhost:5173](http://localhost:5173).
+### Demo Account Credentials (Local Dev)
 
----
-
-## 🔑 Demo Account Credentials
-
-A pre-configured enterprise researcher account is automatically seeded into the database for immediate testing:
-
-| Attribute | Value |
+| Field | Value |
 | :--- | :--- |
 | **Email** | `elena.vance@blackmesa.gov` |
 | **Password** | `Password123!` *(or `enterprise-research-2026`)* |
-| **Display Name** | Dr. Elena Vance |
-| **Role & Plan** | Lead Research Scientist (Enterprise Pro) |
+| **Role** | Lead Research Scientist |
 
 ---
 
-## 🧪 Evaluation Benchmarks & Automated Tests
+## 🧪 Evaluations & Automated Testing
 
-The engine includes a rigorous testing harness evaluating query classification accuracy, tool invocation precision, groundedness, and response latency.
+### 1. Automated Test Suite
+```powershell
+# Run full backend test suite (128 unit & integration tests)
+$env:PYTHONPATH="backend"
+backend\.venv\Scripts\pytest.exe backend\tests\ -v
 
-### 1. Benchmark Results
-
-```
-================================================================================
-                    RAG & AGENT EVALUATION BENCHMARK RESULTS                    
-================================================================================
-Metric                               Result       Target       Status
---------------------------------------------------------------------------------
-Intent Routing Accuracy              100.0%       > 95.0%      [PASSED]
-MCP Tool Selection Accuracy          100.0%       > 95.0%      [PASSED]
-Citation Groundedness & Precision    100.0%       > 98.0%      [PASSED]
-Hallucination Stripping Rate         100.0%       100.0%       [PASSED]
-Median Response Latency (P50)        724.2 ms     < 1500 ms    [PASSED]
-95th Percentile Latency (P95)        4879.3 ms    < 6000 ms    [PASSED]
-Total Evaluation Test Cases          16 / 16      100.0%       [PASSED]
-================================================================================
-```
-
-### 2. Running Automated Tests
-
-```bash
-# Execute full backend test suite (67 unit and integration tests)
-cd backend
-pytest tests/ -v
-
-# Run targeted agent routing and verification suites
-pytest tests/test_agent_routing.py \
-       tests/test_mcp_tools.py \
-       tests/test_citation_verification.py \
-       tests/test_agent_workflow.py -v
-
-# Run automated evaluation benchmark
-python evaluate_phase4.py
-```
-
-### 3. Frontend Verification
-```bash
+# Frontend build & static lint verification
 cd notebooklm-lite
-
-# Verify TypeScript compilation and production bundling
 npm run build
-
-# Run static linter
 npx oxlint
 ```
 
+### 2. Evaluation Datasets & Benchmarks
+- **Phase 4 Agent Benchmark (`backend/evaluate_phase4.py`):** 16 targeted test cases achieving **100.0%** Intent Routing Accuracy, **100.0%** MCP Tool Selection Accuracy, **100.0%** Citation Groundedness, **724.2 ms** P50 latency, and **4879.3 ms** P95 latency.
+- **Full RAG Evaluation Dataset (`notebooklm_lite_rag_evaluation_dataset.json`):** A comprehensive **~70-question** evaluation suite covering:
+  - **20 Straightforward** questions (single-source retrieval)
+  - **15 Multi-document** questions (cross-PDF synthesis)
+  - **10 Comparison** questions (structured source comparison)
+  - **10 Page-specific** questions (exact page citation verification)
+  - **15 Unanswerable** questions (verifying strict refusal instead of hallucination)
+
 ---
 
-## ☁️ AWS Cloud Architecture & Infrastructure as Code
+## ☁️ AWS Deployment, Cost Control & Monitoring
 
-The entire cloud infrastructure is defined using **Terraform** in [`infrastructure/terraform/`](file:///c:/Users/parmesh/Desktop/NOTEBOOKLM%20LITE/infrastructure/terraform):
+The production stack is deployed in **AWS `ap-southeast-2` (Sydney)** using a budget-conscious architecture documented step-by-step in [`documentation/AWS_MANUAL_DEPLOYMENT_GUIDE.md`](documentation/AWS_MANUAL_DEPLOYMENT_GUIDE.md).
 
-```
-infrastructure/terraform/
-├── networking.tf           # VPC (10.0.0.0/16) across 2 AZs with Public/Private subnets
-├── ecs.tf                  # ECS Fargate Cluster, Task Definition, & Target Groups
-├── rds.tf                  # Amazon RDS PostgreSQL 16.9 (db.t4g.micro in private subnets)
-├── s3.tf                   # S3 Frontend Bucket & S3 Document Vault with KMS Encryption
-├── cloudfront.tf           # Global CloudFront CDN with TLS 1.3 and OAC
-├── security_groups.tf      # Strict least-privilege ingress/egress firewalls
-├── iam.tf                  # Execution & Task roles with KMS & Secrets Manager access
-└── outputs.tf              # Exported endpoints (ALB, CloudFront, S3, RDS)
-```
+### Cost Optimization (~$28–$30 / month)
+| Resource | Configuration | Design Rationale |
+| :--- | :--- | :--- |
+| **RDS PostgreSQL** | `db.t4g.micro`, 20 GiB `gp3`, 1-day backup | Smallest practical Postgres; Free Tier eligible in Year 1 |
+| **ECS Fargate** | 0.5 vCPU / 1 GB RAM, 1 task | Right-sized container with auto-scaling (1–4 tasks) |
+| **ALB** | 1 Internet-facing ALB | Stable HTTPS/API entry point behind CloudFront |
+| **NAT Gateway** | **Skipped (~$39/mo saved)** | ECS tasks run with Public IP in public subnets, locked down via Security Groups |
+| **S3 / CloudFront / ECR** | Pay-per-use + immutable edge caching | Near-zero cost at portfolio/demo scale |
 
-### Cloud Cost Optimization ($28 – $30 / month)
-1. **Single-AZ NAT Gateway / Public IP Tasks:** Optimizes data transfer and network overhead.
-2. **Amazon RDS `db.t4g.micro`:** Cost-efficient Graviton instance providing 2 vCPUs and 1GB RAM.
-3. **ECS Fargate Provisioning:** 0.25 vCPU and 0.5 GB RAM container sizing with automatic task scaling.
-4. **CloudFront Caching:** Static JavaScript, CSS, and media assets cached at edge locations with `max-age=31536000, immutable`, drastically reducing origin egress traffic.
+> When not actively demoing, follow **Step 11 (Teardown Checklist)** in [`documentation/AWS_MANUAL_DEPLOYMENT_GUIDE.md`](documentation/AWS_MANUAL_DEPLOYMENT_GUIDE.md) to delete resources in reverse dependency order and reduce monthly spend to **$0**.
 
-### Provisioning Instructions
+### Monitoring & Observability
+- **Deep Health Probes:** `/api/v1/health` verifies live connectivity to PostgreSQL, Qdrant Cloud, and Gemini API rather than just process liveness.
+- **CloudWatch Logs & Container Insights:** FastAPI container logs stream to `/ecs/notebooklm-backend-production`, paired with ECS service deployment events and ALB target response-time metrics.
 
-```bash
-cd infrastructure/terraform
+---
 
-# Initialize Terraform providers
-terraform init
+## 🛠️ Production Deployment Lessons ("What Broke & How It Was Fixed")
 
-# Plan infrastructure changes
-terraform plan -out=tfplan
+Real operational issues encountered and resolved while deploying to AWS:
 
-# Apply configuration to AWS
-terraform apply tfplan
-```
+| # | Incident | Root Cause | Resolution & Lesson |
+| :--- | :--- | :--- | :--- |
+| **1** | `docker build` failed (`path "./backend" not found`) | Command executed from home directory instead of repo root; `#` comments failed in `cmd.exe`. | Switched to repo root, verified `backend/Dockerfile`, and standardized PowerShell/bash commands. |
+| **2** | `docker push` succeeded but deployed stale code | Earlier `docker build` had failed silently, so `docker push` uploaded an older local `:latest` tag. | Rebuilt cleanly, verified pushed digest (`sha256:...`), and learned **green push ≠ fresh image**. |
+| **3** | RDS master password unrecoverable | Auto-generated RDS password is displayed only once at creation. | Reset password via **Modify DB instance**, then synchronized Secrets Manager immediately. |
+| **4** | ECS secret injection error (`invalid parameter name`) | Secret ARNs were pasted literally with `<...>` angle brackets. | Used exact format `arn:aws:secretsmanager:...:secret:name-suffix:key::`. |
+| **5** | ECS task crash-loop (`asyncpg.InvalidPasswordError`) | New task revision pointed to a different secret ARN whose password didn't match RDS; ECS rollback failed because no prior stable revision existed. | Synced RDS password with the active secret ARN and forced a new deployment. **Lesson:** keep a known-good task revision for rollback. |
+| **6** | `iam:PutRolePolicy` denied on admin role | Organization Service Control Policy (SCP) blocks modifying admin roles. | Attached inline Secrets Manager policy to `notebooklm-ecs-task-execution-role-production` (the workload role). |
+| **7** | ECS service running `0` tasks | Task definition alone is just a blueprint; no tasks launch without a service. | Created `notebooklm-backend-service` with `desired_count=1`, Fargate, public subnets, and ALB attached. |
 
 ---
 
 ## 🔄 CI/CD Pipelines (GitHub Actions)
 
-Continuous integration and continuous deployment are managed through two dedicated GitHub Actions workflows:
-
-### 1. Backend Pipeline (`deploy-backend.yml`)
-* **Trigger:** Pushes to `main` modifying `backend/**` or manual `workflow_dispatch`.
-* **Actions:**
-  1. Authenticates securely with AWS credentials from GitHub repository secrets.
-  2. Builds and tags optimized Docker container image using multi-stage caching.
-  3. Pushes image to Amazon Elastic Container Registry (ECR).
-  4. Updates ECS Task Definition with new container digest.
-  5. Performs zero-downtime rolling deployment to Amazon ECS Fargate.
-  6. Automatically probes ALB `/api/v1/health` until HTTP 200 OK is verified.
-
-### 2. Frontend Pipeline (`deploy-frontend.yml`)
-* **Trigger:** Pushes to `main` modifying `notebooklm-lite/**` or manual `workflow_dispatch`.
-* **Actions:**
-  1. Sets up Node.js 20 environment with npm caching.
-  2. Compiles production assets via `npm run build`.
-  3. Syncs static bundle to Amazon S3 with immutable cache headers.
-  4. Uploads `index.html` with `no-cache, must-revalidate` policy.
-  5. Triggers global cache invalidation on CloudFront Distribution (`/*`).
-
----
-
-## 🔒 Security & Data Governance
-
-1. **Zero-Trust Multi-Tenant Isolation:** Database records and vector similarity filters mandate an exact match on `owner_id`. No cross-tenant data leakage is architecturally possible.
-2. **Deterministic Citation Verification:** Ensures generative models cannot invent assertions, papers, or facts not present in indexed source materials.
-3. **Encrypted at Rest & in Transit:** All network traffic enforced via HTTPS / TLS 1.3; S3 buckets encrypted with AES-256 / AWS KMS; database storage encrypted at rest.
-4. **Secrets Governance:** Zero hardcoded credentials. Database credentials and API keys are dynamically retrieved from AWS Secrets Manager and environment variables.
+1. **Backend Pipeline (`.github/workflows/deploy-backend.yml`):** Triggers on changes to `backend/**` on `main` → builds Docker image → pushes to ECR → updates ECS task definition → performs rolling ECS Fargate deploy → polls `/api/v1/health` until `200 OK`.
+2. **Frontend Pipeline (`.github/workflows/deploy-frontend.yml`):** Triggers on changes to `notebooklm-lite/**` on `main` → runs `npm ci && npm run build` → syncs hashed assets to S3 (`immutable` cache) → uploads `index.html` (`no-cache`) → invalidates CloudFront (`/*`).
 
 ---
 
 ## 📄 License
 
-This project is licensed under the **MIT License** — see the [LICENSE](LICENSE) file for complete details.
-
----
-
-<div align="center">
-  <b>Built for enterprise research intelligence with Google DeepMind & Antigravity principles.</b>
-</div>
+This project is licensed under the **MIT License** — see the [LICENSE](LICENSE) file for details.
